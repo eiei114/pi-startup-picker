@@ -1,17 +1,49 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 const { default: extension } = await import("../extensions/index.ts");
+
+const ORIGINAL_AGENT_DIR = process.env.PI_CODING_AGENT_DIR;
+
+/**
+ * The extension reads both stores through getAgentDir() at call time, so pointing
+ * PI_CODING_AGENT_DIR at a temp dir keeps the /new guard tests off the user's real
+ * settings and recent files. The env var and the directory are restored after the
+ * test so nothing leaks into the rest of the run.
+ */
+async function enableNewSessionPicker(t) {
+	const dir = await mkdtemp(join(tmpdir(), "pi-startup-picker-entry-"));
+	process.env.PI_CODING_AGENT_DIR = dir;
+	await writeFile(
+		join(dir, "pi-startup-picker-settings.json"),
+		JSON.stringify({ showOnNewSession: true }),
+		"utf8",
+	);
+
+	t.after(async () => {
+		if (ORIGINAL_AGENT_DIR === undefined) {
+			delete process.env.PI_CODING_AGENT_DIR;
+		} else {
+			process.env.PI_CODING_AGENT_DIR = ORIGINAL_AGENT_DIR;
+		}
+		await rm(dir, { recursive: true, force: true });
+	});
+}
 
 function createModel(provider, id, name = id) {
 	return { provider, id, name };
 }
 
-function createHarness({ models = [], hasUI = true, mode = "tui" } = {}) {
+function createHarness({ models = [], hasUI = true, mode = "tui", selectAnswers = [] } = {}) {
 	const commands = [];
 	const events = {};
 	const setModelCalls = [];
 	const notifications = [];
+	const selectCalls = [];
+	const answers = [...selectAnswers];
 
 	extension({
 		on(event, handler) {
@@ -38,12 +70,15 @@ function createHarness({ models = [], hasUI = true, mode = "tui" } = {}) {
 			getSessionId: () => "session-id",
 		},
 		ui: {
-			select: async () => undefined,
+			select: async (title, options) => {
+				selectCalls.push({ title, options });
+				return answers.shift();
+			},
 			notify: (message, level) => notifications.push({ message, level }),
 		},
 	};
 
-	return { events, commands, setModelCalls, ctx, notifications };
+	return { events, commands, setModelCalls, ctx, notifications, selectCalls };
 }
 
 test("extension registers the about and settings commands", () => {
@@ -122,4 +157,81 @@ test("startup keeps its awaited flow and its existing no-model fallback warning"
 	assert.equal(harness.notifications.length, 1);
 	assert.equal(harness.notifications[0].level, "warning");
 	assert.match(harness.notifications[0].message, /No configured models are available for the startup picker/);
+});
+
+/**
+ * Two `session_start` events for ONE `/new` (RPC mode binds the new session's
+ * extensions twice) must open the picker once. Both events share the same ctx and
+ * the same previousSessionFile, so the per-session guard built from
+ * `getSessionId()` + `previousSessionFile` must suppress the second event.
+ */
+test("a repeated /new session_start pair opens the picker once", async (t) => {
+	await enableNewSessionPicker(t);
+	const harness = createHarness({
+		models: [createModel("openai", "gpt-5.4", "GPT-5.4"), createModel("anthropic", "claude-sonnet-4", "Claude Sonnet 4")],
+		selectAnswers: ["ANTHROPIC (anthropic)", "Claude Sonnet 4 (claude-sonnet-4)"],
+	});
+	const event = { type: "session_start", reason: "new", previousSessionFile: "/sessions/a.jsonl" };
+
+	await harness.events.session_start(event, harness.ctx);
+	await harness.events.session_start(event, harness.ctx);
+
+	assert.equal(harness.selectCalls.length, 2, "one provider+model dialog pair, not two");
+	assert.equal(harness.setModelCalls.length, 1, "the model is applied once");
+	assert.deepEqual(harness.notifications, []);
+});
+
+/**
+ * The guard is keyed by session, not global: a genuinely new `/new` (different
+ * previousSessionFile, and separately a different session id) still opens the picker.
+ */
+test("a distinct /new after a guarded pair still opens the picker", async (t) => {
+	await enableNewSessionPicker(t);
+	// The first picker saves a recent entry, so later runs start on the recent-first
+	// screen; "Browse all providers" keeps the following answers deterministic.
+	const browsePath = ["Browse all providers", "ANTHROPIC (anthropic)", "Claude Sonnet 4 (claude-sonnet-4)"];
+	const harness = createHarness({
+		models: [createModel("openai", "gpt-5.4", "GPT-5.4"), createModel("anthropic", "claude-sonnet-4", "Claude Sonnet 4")],
+		selectAnswers: ["ANTHROPIC (anthropic)", "Claude Sonnet 4 (claude-sonnet-4)", ...browsePath, ...browsePath],
+	});
+	const firstEvent = { type: "session_start", reason: "new", previousSessionFile: "/sessions/a.jsonl" };
+
+	await harness.events.session_start(firstEvent, harness.ctx);
+	await harness.events.session_start(firstEvent, harness.ctx);
+	assert.equal(harness.selectCalls.length, 2, "the repeated pair opened one dialog pass");
+	assert.equal(harness.setModelCalls.length, 1);
+
+	await harness.events.session_start(
+		{ type: "session_start", reason: "new", previousSessionFile: "/sessions/b.jsonl" },
+		harness.ctx,
+	);
+	assert.equal(harness.selectCalls.length, 5, "a new /new opens the picker again");
+	assert.equal(harness.setModelCalls.length, 2);
+
+	// Same previousSessionFile but a different session id is also a distinct /new.
+	harness.ctx.sessionManager.getSessionId = () => "next-session-id";
+	await harness.events.session_start(firstEvent, harness.ctx);
+	assert.equal(harness.selectCalls.length, 8);
+	assert.equal(harness.setModelCalls.length, 3);
+});
+
+/**
+ * RPC mode defers the picker through setTimeout, so the guard still has to apply
+ * there: the duplicate event must not queue a second deferred picker.
+ */
+test("the /new guard applies to the deferred RPC handler", async (t) => {
+	await enableNewSessionPicker(t);
+	const harness = createHarness({
+		models: [createModel("openai", "gpt-5.4", "GPT-5.4"), createModel("anthropic", "claude-sonnet-4", "Claude Sonnet 4")],
+		mode: "rpc",
+		selectAnswers: ["ANTHROPIC (anthropic)", "Claude Sonnet 4 (claude-sonnet-4)"],
+	});
+	const event = { type: "session_start", reason: "new", previousSessionFile: "/sessions/a.jsonl" };
+
+	await harness.events.session_start(event, harness.ctx);
+	await harness.events.session_start(event, harness.ctx);
+	await new Promise((done) => setTimeout(done, 50));
+
+	assert.equal(harness.selectCalls.length, 2);
+	assert.equal(harness.setModelCalls.length, 1);
 });
