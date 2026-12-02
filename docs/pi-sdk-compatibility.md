@@ -1,16 +1,46 @@
-# Pi SDK 1.5.0 compatibility
+# Pi SDK 1.6.0 compatibility
 
 `pi-startup-picker` is verified with these exact development/test pins:
 
-- `@earendil-works/pi-agent-core`: `1.5.0`
-- `@earendil-works/pi-ai`: `1.5.0`
-- `@earendil-works/pi-coding-agent`: `1.5.0`
-- `@earendil-works/pi-tui`: `1.5.0`
+- `@earendil-works/pi-agent-core`: `1.6.0`
+- `@earendil-works/pi-ai`: `1.6.0`
+- `@earendil-works/pi-coding-agent`: `1.6.0`
+- `@earendil-works/pi-tui`: `1.6.0`
 
 The published Pi peer dependency ranges remain `*`; the exact versions are not
-runtime dependencies.
+runtime dependencies. The smoke harness reads the expected versions from
+`package.json` (`devDependencies`) and refuses to run when an installed SDK
+version does not equal that pin, so this list, the manifest pins and the
+committed `docs/verification/pi-sdk-smoke.json` evidence move together.
 
 ## API compatibility
+
+### Pi 1.6.0: cached component render output
+
+The [Pi 1.6.0 release notes](https://github.com/earendil-works/pi/releases/tag/v1.6.0)
+list one breaking change for extension components: `render()` now returns
+`readonly string[]`, and `Container` returns the same cached array while its
+children are unchanged. Extensions that modify render output in place —
+including calling `super.render()` in a `Container` subclass and writing into
+an embedded component's output — must copy it first.
+
+This package renders only through `Container`'s inherited implementation and
+never mutates render output (`extensions/index.ts` and `lib/*.ts` contain no
+`render(` override, no `super.render()` call and no in-place write of a rendered
+line array). `SearchableModelPickerComponent` extends `Container` and builds its
+lines by replacing children through `addChild()`/`clear()` in
+`lib/searchable-model-picker.ts`, so `renderChildLines()` recomputes the tree
+whenever the child components change, and `ui.custom()` consumes the array
+read-only. The 1.6.0 cache therefore cannot hand this extension a stale frame,
+and no code change is needed for that breaking change.
+
+Pi 1.6.0 also adds the GPT-6.2 models and changes some provider defaults; those
+are host/provider configuration, not extension APIs, and the extension never
+hard-codes provider ids or model names. The actual-host smoke run recorded in
+`docs/verification/pi-sdk-smoke.json` exercises the reworked component path at
+1.6.0 (`extension_load`, `happy_path`, `error_path`, `reload_cleanup` and the
+`/new` cases all pass on `platform: win32`), so the no-migration conclusion is
+observed rather than assumed.
 
 ### Pi 1.5.0: TypeBox removal for tool schemas
 
@@ -46,7 +76,7 @@ The searchable picker uses `ctx.ui.custom()` only in TUI mode. RPC and other
 non-TUI modes use supported `select()` dialogs. In RPC mode, the startup dialog
 is deferred until the initial `session_start` handler settles so the host can
 bind RPC input and receive dialog responses. These package-specific paths are
-verified in an actual Pi 1.5.0 process; no API substitutions were made
+verified in an actual Pi 1.6.0 process; no API substitutions were made
 speculatively. The verified template baseline and reusable migration notes are
 in [pi-extension-template PR #131](https://github.com/eiei114/pi-extension-template/blob/4b0554151161eae665aa2cdc845a2d7df40e4781/docs/pi-sdk-compatibility.md).
 
