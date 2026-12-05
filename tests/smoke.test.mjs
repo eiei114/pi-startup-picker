@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
 const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
@@ -8,12 +8,25 @@ const examples = await readFile(new URL("../docs/examples.md", import.meta.url),
 const roadmap = await readFile(new URL("../ROADMAP.md", import.meta.url), "utf8");
 const autoReleaseWorkflow = await readFile(new URL("../.github/workflows/auto-release.yml", import.meta.url), "utf8");
 const publishWorkflow = await readFile(new URL("../.github/workflows/publish.yml", import.meta.url), "utf8");
+const docsEntries = await readdir(new URL("../docs/", import.meta.url));
 
 test("package declares pi extension entrypoint only", () => {
   assert.deepEqual(packageJson.pi.extensions, ["./extensions"]);
   assert.equal(packageJson.pi.skills, undefined);
   assert.equal(packageJson.pi.prompts, undefined);
   assert.equal(packageJson.pi.themes, undefined);
+  assert.ok(
+    !packageJson.keywords.includes("agent-skill"),
+    "keywords should not advertise agent-skill while pi.skills is undefined"
+  );
+});
+
+test("docs directory keeps no template setup docs", () => {
+  const templateDocs = ["github-template.md", "repository-settings.md", "typescript.md", "template-checklist.md"];
+
+  for (const name of templateDocs) {
+    assert.ok(!docsEntries.includes(name), `docs/${name} is a template setup doc and should stay removed`);
+  }
 });
 
 test("examples doc includes npm install and local dev flows", () => {
