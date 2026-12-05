@@ -11,6 +11,11 @@ This project follows semantic versioning.
 - `/startup-picker:about` now reports the recent-store path, stored-entry count, and startup-only
   scope; missing and unreadable stores are reported without throwing.
 
+### Changed
+
+- Stop shipping the four template bootstrap setup docs and drop the `agent-skill` npm keyword,
+  because this package publishes extensions only and no Pi skill.
+
 ### Fixed
 
 - Duplicate saved provider/model pairs no longer crowd out distinct recents. The first valid

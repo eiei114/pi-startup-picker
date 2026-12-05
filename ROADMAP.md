@@ -166,8 +166,8 @@ Pick one, open an issue, and link it back here when started.
 - **Why**: The prior audit report made dev-dependency drift a concern. Rechecking the current lockfile
   found no actionable advisories, so forcing upgrades would add risk without addressing a finding.
 - **Scope**: Run `npm audit`, apply safe patch/minor updates where available, document any
-  accepted residual risk in a short maintainer note (e.g. `docs/repository-settings.md` or
-  CHANGELOG Unreleased). Do not force major upgrades that break `npm run ci`.
+  accepted residual risk in a short maintainer note (e.g. CHANGELOG Unreleased). Do not
+  force major upgrades that break `npm run ci`.
 - **Acceptance criteria**:
   - Audit output reviewed; safe fixes applied or explicitly documented.
   - `npm run ci` passes after any dependency changes.
