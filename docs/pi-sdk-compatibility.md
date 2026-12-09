@@ -103,4 +103,6 @@ feature paths are real, not mocked. The committed observations are in
 `docs/verification/pi-sdk-smoke.json`; refresh them with
 `node scripts/pi-sdk-smoke.mjs --update-curated-report`. CI separately executes
 the same smoke harness on every pull request. Contract tests require semantic
-responses and verify that missing responses fail assertions.
+responses, verify that missing responses fail assertions, and fail when the four
+pins listed above differ from the manifest `devDependencies` or from the
+committed report's `sdk_versions`.

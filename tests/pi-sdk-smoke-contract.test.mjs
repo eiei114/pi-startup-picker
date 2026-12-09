@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   ABOUT_MESSAGE_OFF,
   ABOUT_MESSAGE_ON,
+  SDK_NAMES,
   behaviorAssertions,
   classifySelectDialog,
   isAboutMessage,
@@ -240,4 +241,31 @@ test("committed smoke report records the manifest-pinned SDK versions", () => {
     assert.equal(version, manifest.devDependencies[name], name);
   }
   assert.equal(Object.keys(report.sdk_versions).length, 4);
+});
+
+test("shipped compatibility doc pins the manifest and committed report SDK versions", () => {
+  const docPath = "docs/pi-sdk-compatibility.md";
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const report = JSON.parse(readFileSync(new URL("../docs/verification/pi-sdk-smoke.json", import.meta.url), "utf8"));
+  const doc = readFileSync(new URL(`../${docPath}`, import.meta.url), "utf8");
+  const documentedPins = new Map(
+    doc
+      .split(/\r?\n/)
+      .map((line) => /^- `([^`]+)`: `([^`]+)`$/.exec(line))
+      .filter(Boolean)
+      .map(([, name, version]) => [name, version]),
+  );
+  for (const name of SDK_NAMES) {
+    assert.ok(documentedPins.has(name), `${docPath} does not list a pin for ${name}`);
+    assert.equal(
+      documentedPins.get(name),
+      manifest.devDependencies[name],
+      `${docPath} pins ${name} to a version other than the package.json devDependencies pin`,
+    );
+    assert.equal(
+      documentedPins.get(name),
+      report.sdk_versions[name],
+      `${docPath} pins ${name} to a version other than the committed docs/verification/pi-sdk-smoke.json evidence`,
+    );
+  }
 });
