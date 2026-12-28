@@ -1,11 +1,11 @@
-# Pi SDK 1.6.0 compatibility
+# Pi SDK 1.10.0 compatibility
 
 `pi-startup-picker` is verified with these exact development/test pins:
 
-- `@earendil-works/pi-agent-core`: `1.6.0`
-- `@earendil-works/pi-ai`: `1.6.0`
-- `@earendil-works/pi-coding-agent`: `1.6.0`
-- `@earendil-works/pi-tui`: `1.6.0`
+- `@earendil-works/pi-agent-core`: `1.10.0`
+- `@earendil-works/pi-ai`: `1.10.0`
+- `@earendil-works/pi-coding-agent`: `1.10.0`
+- `@earendil-works/pi-tui`: `1.10.0`
 
 The published Pi peer dependency ranges remain `*`; the exact versions are not
 runtime dependencies. The smoke harness reads the expected versions from
@@ -14,6 +14,33 @@ version does not equal that pin, so this list, the manifest pins and the
 committed `docs/verification/pi-sdk-smoke.json` evidence move together.
 
 ## API compatibility
+
+### Pi 1.7.0–1.10.0: no extension API migration needed
+
+The [Pi 1.7.0](https://github.com/earendil-works/pi/releases/tag/v1.7.0),
+[Pi 1.8.0](https://github.com/earendil-works/pi/releases/tag/v1.8.0),
+[Pi 1.9.0](https://github.com/earendil-works/pi/releases/tag/v1.9.0) and
+[Pi 1.10.0](https://github.com/earendil-works/pi/releases/tag/v1.10.0) release
+notes list breaking changes outside the APIs this extension uses. Pi 1.7.0
+removes install telemetry and the `PI_TELEMETRY` environment variable /
+`enableInstallTelemetry` setting; Pi 1.8.0 changes `getShellConfig()`
+(`commandTransport: "env"` on Git Bash), `SessionManager.open()` default
+session directories and renames OpenRouter's chat-completions image API to
+`openrouter-chat-images`; Pi 1.9.0 has no breaking changes; and Pi 1.10.0
+changes the `codemode` tool's `reachesTools` and adds
+`pi.registerPendingNamespace()` / `pi.getPendingNamespaces()`.
+
+This extension registers no tools, imports no TypeBox schemas, uses no codemode,
+MCP, image generation, install settings or shell spawning, and never calls
+`SessionManager.open()`. Its extension surface is limited to `session_start`,
+`ctx.sessionManager.getSessionId()`, `ctx.modelRegistry`, `ctx.ui`,
+`registerCommand`, `getAgentDir()`, `DynamicBorder`, `fuzzyFilter` and the TUI
+components (`Container`, `Input`, `Spacer`, `Text`, `getKeybindings`), none of
+which changed in 1.7.0–1.10.0. The actual-host smoke run at 1.10.0 recorded in
+`docs/verification/pi-sdk-smoke.json` passes all cases (`extension_load`,
+`happy_path`, `error_path`, `reload_cleanup`, the three `/new` cases and
+`host_shell` on `platform: darwin`), so the no-migration conclusion is observed
+rather than assumed.
 
 ### Pi 1.6.0: cached component render output
 
@@ -36,11 +63,11 @@ and no code change is needed for that breaking change.
 
 Pi 1.6.0 also adds the GPT-6.2 models and changes some provider defaults; those
 are host/provider configuration, not extension APIs, and the extension never
-hard-codes provider ids or model names. The actual-host smoke run recorded in
-`docs/verification/pi-sdk-smoke.json` exercises the reworked component path at
-1.6.0 (`extension_load`, `happy_path`, `error_path`, `reload_cleanup` and the
-`/new` cases all pass on `platform: win32`), so the no-migration conclusion is
-observed rather than assumed.
+hard-codes provider ids or model names. The 1.6.0 smoke run recorded at the time
+exercised the reworked component path at 1.6.0 (`extension_load`, `happy_path`,
+`error_path`, `reload_cleanup` and the `/new` cases all passed on
+`platform: win32`), so the no-migration conclusion was observed rather than
+assumed.
 
 ### Pi 1.5.0: TypeBox removal for tool schemas
 
@@ -76,7 +103,7 @@ The searchable picker uses `ctx.ui.custom()` only in TUI mode. RPC and other
 non-TUI modes use supported `select()` dialogs. In RPC mode, the startup dialog
 is deferred until the initial `session_start` handler settles so the host can
 bind RPC input and receive dialog responses. These package-specific paths are
-verified in an actual Pi 1.6.0 process; no API substitutions were made
+verified in an actual Pi 1.10.0 process; no API substitutions were made
 speculatively. The verified template baseline and reusable migration notes are
 in [pi-extension-template PR #131](https://github.com/eiei114/pi-extension-template/blob/4b0554151161eae665aa2cdc845a2d7df40e4781/docs/pi-sdk-compatibility.md).
 
