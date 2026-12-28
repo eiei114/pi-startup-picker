@@ -21,6 +21,18 @@ This project follows semantic versioning.
 - Duplicate saved provider/model pairs no longer crowd out distinct recents. The first valid
   entry and its label are kept in stored order.
 
+## [0.4.1] - 2026-12-29
+
+### Changed
+
+- Update the exact development/test Pi SDK pins to 1.10.0 and record the
+  1.7.0–1.10.0 compatibility review: this extension uses none of the changed
+  host APIs, so no code migration is needed.
+- Refresh the compatibility notes and the committed SDK smoke evidence for
+  Pi SDK 1.10.0 (extension load, happy path, error path, reload/cleanup, the
+  `/new` cases and the native host-shell boundary), all re-run against an
+  actual Pi 1.10.0 host.
+
 ## [0.4.0] - 2026-11-12
 
 ### Added

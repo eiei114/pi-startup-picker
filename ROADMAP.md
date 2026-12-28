@@ -29,7 +29,7 @@ do not intercept non-startup session reasons unless the user explicitly opts in.
 | 0.1.0 | 2026-06-11 | Bootstrap + initial startup picker flow |
 
 - **Latest published package version**: `pi-startup-picker@0.3.8` (confirmed on npm).
-- **Pending candidate**: `pi-startup-picker@0.4.0` for the opt-in `/new` picker; it is not published.
+- **Pending candidate**: `pi-startup-picker@0.4.1` for the opt-in `/new` picker; it is not published.
 - **Shipped behavior**: startup trigger on `session_start` where `reason === "startup"`, plus an
   opt-in `/new` picker once `showOnNewSession` is turned on. `resume`, `fork` and `reload`
   always no-op, and the extension skips when UI is unavailable.
